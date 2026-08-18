@@ -1,0 +1,12 @@
+{
+  "T-1001": {
+    "from": "dana@customer.example",
+    "subject": "Password reset loop",
+    "body": "Resetting my password just sends me back to the login page. Tried Chrome and Safari."
+  },
+  "T-1002": {
+    "from": "sam@customer.example",
+    "subject": "Invoice mismatch",
+    "body": "The March invoice shows two line items for the same seat. Can you check?"
+  }
+}

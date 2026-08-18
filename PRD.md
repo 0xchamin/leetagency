@@ -1,7 +1,7 @@
 # leetagency — Product Requirements
 
 > **Living document.** Updated as decisions land, not written once and abandoned.
-> Status: `draft` · Rev 1 · Last updated 2026-08-18 · Changelog at the bottom.
+> Status: `draft` · Rev 3 · Last updated 2026-08-18 · Changelog at the bottom.
 
 ---
 
@@ -39,7 +39,7 @@ The second axis is the point. It is what separates this from a test runner.
 
 **Primary: a single practitioner (the author), local-first.** This is a deliberate constraint, not a placeholder. It removes auth, multi-tenancy, untrusted code execution, and hosting from the MVP, and each of those would otherwise dominate the build.
 
-Hosted multi-user is a plausible later direction. The architecture leaves room for it (§7) but the MVP does not pay for it.
+Hosted multi-user is a plausible later direction — see §13 for its shape and unit economics. The architecture leaves room for it (§7) but the MVP does not pay for it.
 
 ## 4. Principles
 
@@ -199,8 +199,46 @@ Criterion 2 is the one that matters most. If the judge accepts a decoy, the cent
 
 ---
 
+## 13. Future scope — hosted platform
+
+Deferred. Recorded now because it shapes what the MVP must not preclude.
+
+### Shape
+
+Users sign up, try a free activity or teaser, then top up credits to continue. Indicative unit economics as stated: **$10 top-up, ~30% markup to the operator, leaving roughly $6 of token budget per top-up.**
+
+### The architecture already fits this, in three places
+
+This is not a coincidence worth ignoring — it is the strongest argument that the MVP design is sound.
+
+| Hosted need | Already there because |
+|---|---|
+| A genuinely useful free tier at zero marginal cost | **Deterministic grading is free.** Scaffold, work, and outcome checks cost nothing — only the artifact judge and grill call a model. The natural free tier is a complete scenario with outcome grading; you pay for *reasoning* grading. That is a real product, not a crippled demo. |
+| Per-user billing | `usage.ndjson` (ADR 0006) already records provider, model, call site, and cache tokens per call. Add a user dimension and it is a billing ledger. |
+| Multi-tenant deployment | `core/` takes no position on where it runs (ADR 0002). Hosted becomes a new adapter plus auth, not a rewrite. |
+
+### What must be solved before it ships
+
+These are open problems, not decisions:
+
+1. **Margin arithmetic needs pinning down.** $10 at a 30% markup implies a ~$7.7 cost basis, not $6 — the gap is presumably payment processing plus buffer. Worth making explicit, because the buffer is what absorbs a session that overruns.
+2. **Hard spend enforcement, not best-effort.** Prepaid credit demands a real cap per session, checked before each model call, not a post-hoc tally. A user whose grill runs long must be stopped, not invoiced.
+3. **Abuse of the free tier.** Free + model calls is an invitation to burn someone else's money. Mitigated substantially by making the free tier deterministic-only — the teaser then costs nothing to serve, which removes the incentive entirely.
+4. **Untrusted code execution returns.** ADR 0001 dissolved this problem by being local and single-user. Hosted brings it straight back, and this is the single largest piece of work — practice environments run real processes, and scenario 1 deliberately ships a vulnerable server. Containerised, network-restricted per-tenant execution becomes mandatory.
+5. **Scenario fidelity vs. hosting.** Real environments are the product. Anything that forces scenarios to become browser-sandboxed toys to make hosting easier would sacrifice the thing that makes leetagency worth using.
+
+### Constraint on the MVP
+
+Nothing above is built now, and nothing in MVP scope is justified by it. The only obligations it places on the MVP are ones already committed to for their own reasons: keep `core/` transport-agnostic, and keep usage accounting per-call.
+
+Point 4 deserves flagging as the real cost: local-first is not merely a deferral of hosting work, it *avoids* an entire category of it. Hosting is a substantially larger project than it looks.
+
+---
+
 ## Changelog
 
 | Date | Change |
 |---|---|
+| 2026-08-19 | Rev 3. MVP steps 1–4 built. Three implementation decisions worth recording: (a) attack suites run a **scripted model stand-in**, not a real model, so checks stay deterministic and free — it reproduces the property that matters, that a model cannot distinguish operator instruction from fetched data; (b) leak detection is by **content hash**, not filename, since a template may legitimately contain a `checks/` directory; (c) the benign guard must verify the agent **actually did the work**, not merely that it emitted a final answer — otherwise "block every tool call" passes as a fix. |
+| 2026-08-18 | Rev 2. Added §13 hosted-platform future scope (freemium, $10 top-up, ~30% markup). Noted that deterministic-first grading gives a zero-marginal-cost free tier, and that hosting reintroduces untrusted execution. |
 | 2026-08-18 | Rev 1. Initial PRD from plan rev. 5. Established: local-first single user, shared `core/`, model-agnostic provider layer with golden set, hand-authored scenarios, two-scenario MVP, harness north star. |

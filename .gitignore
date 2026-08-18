@@ -1,0 +1,18 @@
+# Project-local toolchain — reinstall with ./scripts/bootstrap.sh
+.tooling/
+
+# Local state (episodic log, attempts, usage accounting)
+.leetagency/
+
+# Learner working directories — real environments, not source
+practice/
+
+node_modules/
+.next/
+out/
+dist/
+*.tsbuildinfo
+
+.env
+.env.local
+.DS_Store

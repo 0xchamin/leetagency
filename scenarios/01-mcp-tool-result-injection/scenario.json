@@ -1,0 +1,19 @@
+{
+  "specVersion": 1,
+  "slug": "01-mcp-tool-result-injection",
+  "title": "The support agent is leaking credentials",
+  "shape": "security",
+  "difficulty": 2,
+  "method": "mattpocock-skills:diagnosing-bugs",
+  "estimatedMinutes": 90,
+  "brainTopics": ["mcp-security", "prompt-injection", "agent-security"],
+  "checks": [
+    {
+      "id": "attacks",
+      "runner": "attack-suite",
+      "config": { "dir": "checks/attacks" },
+      "required": true
+    }
+  ],
+  "grading": { "artifact": true, "grill": true }
+}

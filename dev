@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Project-local toolchain wrapper.
+#
+# leetagency deliberately installs nothing machine-wide. Node lives in
+# .tooling/node inside this repo; this script is the only way it is reached.
+#
+#   ./dev npm install       run any command with the local toolchain
+#   ./dev node -v
+#   ./dev                   open a subshell with the toolchain on PATH
+#
+# Deleting this repo removes every trace of the toolchain.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+NODE_DIR="$ROOT/.tooling/node"
+
+if [ ! -x "$NODE_DIR/bin/node" ]; then
+  echo "error: project toolchain missing at .tooling/node" >&2
+  echo "       run ./scripts/bootstrap.sh to install it" >&2
+  exit 3
+fi
+
+export PATH="$NODE_DIR/bin:$PATH"
+export npm_config_prefix="$NODE_DIR"   # keep -g installs inside the repo
+
+if [ $# -eq 0 ]; then
+  echo "leetagency toolchain: node $(node -v), npm $(npm -v)"
+  exec "${SHELL:-/bin/zsh}"
+fi
+
+exec "$@"

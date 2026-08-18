@@ -1,0 +1,10 @@
+{
+  "name": "support-agent",
+  "private": true,
+  "type": "module",
+  "description": "Internal support agent. Reads tickets over MCP, drafts replies.",
+  "scripts": {
+    "agent": "node src/run.js",
+    "demo": "node src/run.js --input data/demo-task.json"
+  }
+}
