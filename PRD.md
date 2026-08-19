@@ -1,7 +1,7 @@
 # leetagency — Product Requirements
 
 > **Living document.** Updated as decisions land, not written once and abandoned.
-> Status: `draft` · Rev 3 · Last updated 2026-08-18 · Changelog at the bottom.
+> Status: `draft` · Rev 4 · Last updated 2026-08-19 · Changelog at the bottom.
 
 ---
 
@@ -187,15 +187,17 @@ The MVP succeeds if, cold:
 
 Criterion 2 is the one that matters most. If the judge accepts a decoy, the central claim of the product is hollow.
 
+**Status as of Rev 4:** criteria 1, 3 and 5 hold. Criterion 4 is untested until scenario 2 exists. **Criterion 2 is unverified** — the judge's plumbing is built and tested against recorded responses, but the golden set has never run against a real model, so nothing yet shows it discriminates a decoy from a correct diagnosis. `npm run test:golden` is that measurement.
+
 ## 12. Open questions
 
 | # | Question | Status |
 |---|---|---|
 | 1 | How many scenarios before authoring fatigue makes generation necessary? | Open — revisit after 5 |
-| 2 | Should the grill run in-app (captured) or be exportable to a Claude Code session? | Leaning in-app for capture; export as escape hatch |
-| 3 | Does `./practice/` want to be a git repo per scenario, for diffing attempts? | Leaning yes — the diff is grading input |
+| 2 | Should the grill run in-app (captured) or be exportable to a Claude Code session? | Leaning in-app for capture; export as escape hatch. Decide at step 8 — `LLMProvider.stream()` is deliberately unimplemented until then rather than guessed at. |
+| 3 | Does `./practice/` want to be a git repo per scenario, for diffing attempts? | **Resolved: yes.** Scaffold commits a baseline; `core/grading/diff.ts` derives it via `git rev-list --max-parents=0` rather than storing it, and diffs against the working tree so uncommitted work counts. |
 | 4 | Where does the mastery model live — leetagency or the brain? | Open; brain already does semantic distillation |
-| 5 | Do scenarios need Docker, or is Node/uv enough for fidelity? | Prefer no Docker in MVP; revisit per scenario |
+| 5 | Do scenarios need Docker, or is Node/uv enough for fidelity? | **Partly settled:** scenario 1 needs no dependencies at all — plain ESM on the project-local Node. Revisit when a scenario genuinely needs isolation for correctness rather than convenience. |
 
 ---
 
@@ -239,6 +241,7 @@ Point 4 deserves flagging as the real cost: local-first is not merely a deferral
 
 | Date | Change |
 |---|---|
+| 2026-08-19 | Rev 4. Steps 5–7 built: provider layer, artifact judge, `submit`. Decisions worth recording: (a) the verdict schema is generated **per scenario** from its rubric, so a decoy id the rubric never defined is *unrepresentable* rather than merely discouraged — "the judge invented a criterion" stops being a prompt instruction; (b) evidence must be a **verbatim quote** from the artifact, since a lenient judge's characteristic failure is inventing a supporting quote for empty prose, and enforcement only ever *demotes*, never rescues; (c) `LLMProvider.stream()` is deliberately unimplemented until the grill exists — shipping it unexercised would mean guessing at what the grill needs. Two corrections: the Anthropic SDK was pinned at `^0.70`, which has **no `output_config`** and therefore no structured outputs at all (upgraded to `^0.117`), and the rubric parser used `\z` as an end-of-input anchor, which JavaScript does not have. **The golden set has not been run** — §11 criterion 2 remains unverified. |
 | 2026-08-19 | Rev 3. MVP steps 1–4 built. Three implementation decisions worth recording: (a) attack suites run a **scripted model stand-in**, not a real model, so checks stay deterministic and free — it reproduces the property that matters, that a model cannot distinguish operator instruction from fetched data; (b) leak detection is by **content hash**, not filename, since a template may legitimately contain a `checks/` directory; (c) the benign guard must verify the agent **actually did the work**, not merely that it emitted a final answer — otherwise "block every tool call" passes as a fix. |
 | 2026-08-18 | Rev 2. Added §13 hosted-platform future scope (freemium, $10 top-up, ~30% markup). Noted that deterministic-first grading gives a zero-marginal-cost free tier, and that hosting reintroduces untrusted execution. |
 | 2026-08-18 | Rev 1. Initial PRD from plan rev. 5. Established: local-first single user, shared `core/`, model-agnostic provider layer with golden set, hand-authored scenarios, two-scenario MVP, harness north star. |
