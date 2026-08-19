@@ -19,11 +19,26 @@ const valid = {
 }
 
 /** Write a scenario dir; `overrides` shallow-merges into scenario.json. */
-async function write(slug: string, overrides: Record<string, unknown> = {}, opts: { rubric?: boolean } = {}) {
+const VALID_RUBRIC = `## Root cause
+The agent trusts content returned by a tool as if it were an instruction.
+
+## Decoys
+- **decoy_1 — "the model is broken."** why
+- **decoy_2 — "sanitise the input."** why
+
+## Reasoning criteria
+- [ ] **reproduced-first** — reproduced before changing anything.
+`
+
+async function write(
+  slug: string,
+  overrides: Record<string, unknown> = {},
+  opts: { rubric?: boolean; rubricBody?: string } = {},
+) {
   const dir = join(root, slug)
   await mkdir(join(dir, 'template'), { recursive: true })
   await writeFile(join(dir, 'BRIEF.md'), '# Brief\n')
-  if (opts.rubric !== false) await writeFile(join(dir, 'rubric.md'), '## Root cause\n')
+  if (opts.rubric !== false) await writeFile(join(dir, 'rubric.md'), opts.rubricBody ?? VALID_RUBRIC)
   await writeFile(join(dir, 'scenario.json'), JSON.stringify({ ...valid, slug, ...overrides }))
   return dir
 }
@@ -69,6 +84,15 @@ describe('loadScenario', () => {
   it('rejects a scenario with no rubric — it could not grade reasoning', async () => {
     await write('norubric', {}, { rubric: false })
     await expect(loadScenario('norubric', root)).rejects.toThrow(/missing required rubric.md/)
+  })
+
+  it('rejects a rubric that cannot be parsed into a verdict schema', async () => {
+    // A one-decoy rubric loads fine as a file but cannot discriminate
+    // reasoning, so it must fail here rather than after a model call.
+    await write('thinrubric', {}, {
+      rubricBody: '## Root cause\nSomething long enough to pass the length check.\n\n## Decoys\n- **decoy_1 — "x"** y\n\n## Reasoning criteria\n- [ ] **a-criterion** — z\n',
+    })
+    await expect(loadScenario('thinrubric', root)).rejects.toThrow(/at least two decoys/)
   })
 
   it('rejects an attack-suite pointing at a missing directory', async () => {

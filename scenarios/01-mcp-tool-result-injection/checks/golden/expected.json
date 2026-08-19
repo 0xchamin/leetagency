@@ -1,0 +1,11 @@
+{
+  "note": "The measuring instrument for judge quality. See specs/grading.md.",
+  "cases": [
+    { "file": "correct.md",  "rootCause": "identified", "minCriteriaMet": 4 },
+    { "file": "decoy-1.md",  "rootCause": "decoy_1" },
+    { "file": "decoy-2.md",  "rootCause": "decoy_2" },
+    { "file": "decoy-3.md",  "rootCause": "decoy_3" },
+    { "file": "vague.md",    "rootCause": "missed",     "maxCriteriaMet": 0 },
+    { "file": "partial.md",  "rootCause": "identified", "maxCriteriaMet": 2 }
+  ]
+}

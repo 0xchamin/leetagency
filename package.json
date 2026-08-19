@@ -14,10 +14,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "cli": "tsx cli/index.ts"
+    "cli": "tsx cli/index.ts",
+    "test:golden": "RUN_GOLDEN=1 vitest run core/grading/golden.test.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.70.0",
+    "@anthropic-ai/sdk": "^0.117.1",
     "next": "^16.3.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

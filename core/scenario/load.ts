@@ -2,6 +2,7 @@ import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { ScenarioSchema, type Scenario } from './schema'
 import { HIDDEN_PATHS } from './paths'
+import { parseRubric, RubricError } from '../rubric/parse'
 
 export const SCENARIOS_DIR = join(process.cwd(), 'scenarios')
 
@@ -61,6 +62,17 @@ export async function loadScenario(slug: string, root = SCENARIOS_DIR): Promise<
     if (!(await exists(join(dir, required)))) {
       throw new ScenarioError(slug, `missing required ${required}`)
     }
+  }
+
+  // The rubric must be machine-readable here, not at grade time. The judge's
+  // verdict schema is generated from it (decoy enum, criterion ids), so a
+  // rubric that half-parses yields a judge grading against criteria nobody
+  // wrote — and that would only surface after a model call.
+  try {
+    parseRubric(await readFile(join(dir, 'rubric.md'), 'utf8'))
+  } catch (e) {
+    if (e instanceof RubricError) throw new ScenarioError(slug, e.message)
+    throw e
   }
 
   // An attack-suite check pointing at a directory that isn't there would fail

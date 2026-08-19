@@ -3,6 +3,7 @@ import { parseArgs } from 'node:util'
 import { list } from './commands/list'
 import { start } from './commands/start'
 import { check } from './commands/check'
+import { submit } from './commands/submit'
 import { EXIT, type Ctx } from './output'
 
 const USAGE = `leetagency — a local gym for real AI engineering problems
@@ -13,7 +14,7 @@ commands:
   list                 scenarios and their status
   start <slug>         scaffold a scenario into ./practice/<slug>/
   check [slug]         run the scenario's checks
-  submit [slug]        grade DIAGNOSIS.md against the rubric (not yet implemented)
+  submit [slug]        grade DIAGNOSIS.md against the rubric
   grill [slug]         adversarial session over the attempt  (not yet implemented)
   reset <slug>         abandon the attempt                   (not yet implemented)
 
@@ -45,6 +46,7 @@ async function main(): Promise<number> {
     case 'check':
       return check(ctx, arg)
     case 'submit':
+      return submit(ctx, arg)
     case 'grill':
     case 'reset':
       process.stderr.write(`error: "${command}" is not implemented yet\n`)
