@@ -1,8 +1,24 @@
+import { section, bulletBlocks, unwrap, unquote } from '../markdown'
+
 export class RubricError extends Error {
   constructor(message: string) {
     super(`rubric: ${message}`)
     this.name = 'RubricError'
   }
+}
+
+/** One decoy, with the prose that makes it tempting and the prose that kills it. */
+export interface Decoy {
+  id: string
+  /** The claim itself, as a learner would phrase it. */
+  title: string
+  /** Why it is tempting and why it is wrong. Never shown before a verdict. */
+  body: string
+}
+
+export interface Criterion {
+  id: string
+  description: string
 }
 
 export interface ParsedRubric {
@@ -12,6 +28,15 @@ export interface ParsedRubric {
   decoyIds: string[]
   /** Criterion ids from `## Reasoning criteria`. Constrains verdict criteria. */
   criterionIds: string[]
+  /**
+   * The same decoys and criteria with their prose attached.
+   *
+   * The judge only needs the ids — it reads the rubric verbatim. The drill
+   * builder needs the text, because a rep is built out of a decoy's own claim
+   * rather than out of anything separately authored.
+   */
+  decoys: Decoy[]
+  criteria: Criterion[]
 }
 
 /**
@@ -34,44 +59,36 @@ export function parseRubric(markdown: string): ParsedRubric {
     throw new RubricError('"## Root cause" is too short to grade against')
   }
 
-  const decoyIds = parseDecoys(section(markdown, 'Decoys'))
-  const criterionIds = parseCriteria(section(markdown, 'Reasoning criteria'))
+  const decoys = parseDecoys(section(markdown, 'Decoys'))
+  const criteria = parseCriteria(section(markdown, 'Reasoning criteria'))
 
-  return { rootCause, decoyIds, criterionIds }
-}
-
-/**
- * Body of a `## Heading` section, up to the next `## ` or end of document.
- *
- * Split explicitly rather than by regex. The regex version used `\z` as an
- * end-of-input anchor — which JavaScript does not have; it matches a literal
- * "z" — so any section that happened to be LAST in the file came back empty.
- * That failed silently and only showed up because a synthetic rubric ordered
- * its sections differently from the real one.
- */
-function section(markdown: string, heading: string): string {
-  const want = heading.toLowerCase()
-  const lines = markdown.split(/\r?\n/)
-  const body: string[] = []
-  let capturing = false
-
-  for (const line of lines) {
-    const h = /^##(?!#)\s+(.+?)\s*$/.exec(line)
-    if (h) {
-      if (capturing) break            // next section — done
-      capturing = h[1]!.toLowerCase() === want
-      continue
-    }
-    if (capturing) body.push(line)
+  return {
+    rootCause,
+    decoyIds: decoys.map((d) => d.id),
+    criterionIds: criteria.map((c) => c.id),
+    decoys,
+    criteria,
   }
-
-  return body.join('\n').trim()
 }
 
-function parseDecoys(body: string): string[] {
+function parseDecoys(body: string): Decoy[] {
   // Scoped to the Decoys section so a decoy mentioned in prose elsewhere
   // (grading notes, the writeup) is not mistaken for a definition.
-  const ids = [...body.matchAll(/^\s*-\s+\*\*(decoy_\d+)\b/gim)].map((m) => m[1]!)
+  //
+  // Blocks rather than lines: decoy_3's title in scenario 1 wraps onto a
+  // second line, and a line-oriented parse silently drops half of it.
+  const decoys: Decoy[] = []
+  for (const block of bulletBlocks(body, /\*\*decoy_\d+/)) {
+    const m = /^\*\*(decoy_\d+)\s*[—–-]?\s*([\s\S]*?)\*\*([\s\S]*)$/.exec(block)
+    if (!m) continue
+    decoys.push({
+      id: m[1]!,
+      title: unquote(unwrap(m[2] ?? '')),
+      body: unwrap(m[3] ?? ''),
+    })
+  }
+
+  const ids = decoys.map((d) => d.id)
 
   if (ids.length < 2) {
     throw new RubricError(
@@ -93,13 +110,18 @@ function parseDecoys(body: string): string[] {
     )
   }
 
-  return ids
+  return decoys
 }
 
-function parseCriteria(body: string): string[] {
-  const ids = [...body.matchAll(/^\s*-\s+\[[ xX]?\]\s+\*\*([a-z0-9][a-z0-9-]*)\*\*/gim)].map(
-    (m) => m[1]!,
-  )
+function parseCriteria(body: string): Criterion[] {
+  const criteria: Criterion[] = []
+  for (const block of bulletBlocks(body, /\[[ xX]?\]\s*\*\*[a-z0-9]/)) {
+    const m = /^\[[ xX]?\]\s*\*\*([a-z0-9][a-z0-9-]*)\*\*\s*[—–-]?\s*([\s\S]*)$/.exec(block)
+    if (!m) continue
+    criteria.push({ id: m[1]!, description: unwrap(m[2] ?? '') })
+  }
+
+  const ids = criteria.map((c) => c.id)
 
   if (ids.length === 0) {
     throw new RubricError(
@@ -114,7 +136,7 @@ function parseCriteria(body: string): string[] {
     )
   }
 
-  return ids
+  return criteria
 }
 
 function firstDuplicate(values: string[]): string | null {
