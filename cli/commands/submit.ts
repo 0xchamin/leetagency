@@ -7,6 +7,7 @@ import { learnerDiff } from '../../core/grading/diff'
 import { createProvider } from '../../core/provider/index'
 import { Store } from '../../core/state/store'
 import { PRACTICE_DIR_NAME } from '../../core/scaffold/scaffold'
+import { UNLOCKED_ON_SUBMIT, UNLOCKED_DIR_NAME } from '../../core/scenario/paths'
 import { emit, fail, dim, bold, EXIT, type Ctx } from '../output'
 
 export async function submit(ctx: Ctx, slug: string | undefined): Promise<number> {
@@ -38,6 +39,21 @@ export async function submit(ctx: Ctx, slug: string | undefined): Promise<number
 
   const attempt = await store.activeAttempt(scenario.slug)
   if (!attempt) fail(ctx, `not started — run \`leetagency start ${scenario.slug}\``, EXIT.USAGE)
+
+  // Grading stops once the answer is visible. The reference solution is
+  // unlocked into the practice directory below, and from that moment a verdict
+  // measures nothing — the learner has read the root cause. Refusing is the
+  // honest outcome; the alternative is a green verdict that certifies a
+  // misunderstanding, which is the one thing this project exists to prevent.
+  if (await exists(join(practiceDir, UNLOCKED_DIR_NAME))) {
+    fail(
+      ctx,
+      `this attempt has already been graded, and the reference solution is unlocked in ` +
+        `${relative(ctx.cwd, join(practiceDir, UNLOCKED_DIR_NAME))}/. ` +
+        `A second verdict would be graded against work you can now see, so it would not mean anything.`,
+      EXIT.USAGE,
+    )
+  }
 
   const artifact = await readFile(join(practiceDir, 'DIAGNOSIS.md'), 'utf8').catch(() => null)
   if (artifact === null) fail(ctx, 'DIAGNOSIS.md is missing from your practice directory', EXIT.USAGE)
@@ -149,16 +165,31 @@ function rootCauseLine(rootCause: string, checksPassed: boolean | null): string 
     : 'not the actual cause'
 }
 
-/** Copy `reference/` into the practice directory — hidden until submit. */
+/**
+ * Copy `reference/` into the practice directory — hidden until submit.
+ *
+ * This writes hidden content INTO the repo the learner's diff is taken from,
+ * which is why UNLOCKED_DIR_NAME is excluded from grading input
+ * (core/grading/diff.ts) and why a second `submit` is refused above.
+ */
 async function unlockReference(scenarioDir: string, practiceDir: string): Promise<boolean> {
-  const src = join(scenarioDir, 'reference')
+  let unlocked = false
+  for (const entry of UNLOCKED_ON_SUBMIT) {
+    const src = join(scenarioDir, entry)
+    if (!(await exists(src))) continue
+    await cp(src, join(practiceDir, UNLOCKED_DIR_NAME), { recursive: true })
+    unlocked = true
+  }
+  return unlocked
+}
+
+async function exists(p: string): Promise<boolean> {
   try {
-    await stat(src)
+    await stat(p)
+    return true
   } catch {
     return false
   }
-  await cp(src, join(practiceDir, 'REFERENCE'), { recursive: true })
-  return true
 }
 
 /** Length ignoring the scaffolded template's own headings and prompts. */

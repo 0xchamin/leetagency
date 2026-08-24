@@ -2,8 +2,26 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { UNLOCKED_DIR_NAME } from '../scenario/paths'
 
 const exec = promisify(execFile)
+
+/**
+ * Paths inside the practice repo that are NOT the learner's work.
+ *
+ *  - DIAGNOSIS.md is graded separately as the artifact; sending it twice wastes
+ *    context and muddies which copy is being judged.
+ *  - REFERENCE/ is the reference solution, which `submit` unlocks INTO this
+ *    repo once a verdict exists. It contains the root cause in plain prose and
+ *    the reference fix. Including it would hand the judge the answer key
+ *    labelled as the learner's own diff on every submit after the first.
+ */
+const NOT_LEARNER_WORK = ['DIAGNOSIS.md', UNLOCKED_DIR_NAME] as const
+
+function isLearnerWork(relPath: string): boolean {
+  const head = relPath.split('/')[0]
+  return !NOT_LEARNER_WORK.some((p) => p === head)
+}
 
 /** Beyond this the diff is truncated — a runaway diff would swamp the context. */
 const MAX_DIFF_CHARS = 40_000
@@ -41,9 +59,9 @@ export async function baselineCommit(practiceDir: string): Promise<string | null
  * Untracked files are gathered separately since a diff never shows them, and a
  * new file is often the whole fix.
  *
- * DIAGNOSIS.md is excluded: it is passed to the judge separately as the
- * artifact, and sending it twice wastes context and muddies which one is
- * being graded.
+ * NOT_LEARNER_WORK is excluded from both halves — the tracked diff and the
+ * untracked sweep. Both are needed: REFERENCE/ arrives untracked, but a learner
+ * who commits it would otherwise smuggle it in through the tracked side.
  */
 export async function learnerDiff(practiceDir: string): Promise<LearnerDiff> {
   const baseline = await baselineCommit(practiceDir)
@@ -55,7 +73,11 @@ export async function learnerDiff(practiceDir: string): Promise<LearnerDiff> {
   try {
     const { stdout } = await exec(
       'git',
-      ['diff', baseline, '--', '.', ':(exclude)DIAGNOSIS.md'],
+      [
+        'diff', baseline, '--', '.',
+        ...NOT_LEARNER_WORK.map((p) => `:(exclude,glob)${p}`),
+        ...NOT_LEARNER_WORK.map((p) => `:(exclude,glob)${p}/**`),
+      ],
       { cwd: practiceDir, maxBuffer: 20 * 1024 * 1024 },
     )
     text = stdout
@@ -85,7 +107,7 @@ async function listUntracked(practiceDir: string): Promise<string[]> {
       ['ls-files', '--others', '--exclude-standard'],
       { cwd: practiceDir },
     )
-    return stdout.split('\n').map((s) => s.trim()).filter((s) => s && s !== 'DIAGNOSIS.md')
+    return stdout.split('\n').map((s) => s.trim()).filter((s) => s && isLearnerWork(s))
   } catch {
     return []
   }

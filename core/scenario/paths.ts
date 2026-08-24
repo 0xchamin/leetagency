@@ -12,11 +12,25 @@
 /** Copied verbatim into the learner's practice directory. */
 export const SCAFFOLDED_PATHS = ['BRIEF.md', 'template'] as const
 
-/** Never copied. Not after submit, not ever. */
+/** Never scaffolded. `checks` and `rubric.md` are never copied at all. */
 export const HIDDEN_PATHS = ['checks', 'rubric.md', 'reference'] as const
 
-/** Readable by the learner only after submitting. */
+/**
+ * Copied into the practice directory by `submit`, and only after a verdict
+ * exists. Everything else in HIDDEN_PATHS stays hidden forever.
+ */
 export const UNLOCKED_ON_SUBMIT = ['reference'] as const
+
+/**
+ * Where `submit` writes UNLOCKED_ON_SUBMIT inside the practice directory.
+ *
+ * Named here rather than inline in `submit` because grading has to know about
+ * it: it lands inside the git repo the learner's diff is taken from, and the
+ * reference writeup states the root cause outright. Anything reading that repo
+ * as "what the learner did" must exclude this directory — see
+ * core/grading/diff.ts.
+ */
+export const UNLOCKED_DIR_NAME = 'REFERENCE'
 
 export function isHiddenPath(relPath: string): boolean {
   const head = relPath.split('/')[0]
